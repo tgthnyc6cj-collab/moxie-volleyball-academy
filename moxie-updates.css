@@ -1,0 +1,115 @@
+.kasey-art.coach-portrait {
+  aspect-ratio: 1086 / 640;
+  width: 100%;
+}
+
+.kasey-art.coach-portrait img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.team-row a,
+.tryout-teams a {
+  color: inherit;
+  text-underline-offset: .18em;
+}
+
+.season-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 32px);
+  margin-top: 32px;
+}
+
+.season-team {
+  padding: clamp(16px, 2.4vw, 26px);
+  border: 1px solid currentColor;
+  border-radius: 20px;
+}
+
+.christmas .season-team {
+  border-color: #d9bc85;
+}
+
+.season-team h3 {
+  margin: 0 0 16px;
+  font: 700 clamp(30px, 4vw, 46px) 'Space Grotesk', sans-serif;
+  letter-spacing: -.03em;
+}
+
+.season-team img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+
+.season-photo {
+  aspect-ratio: 1.21;
+  object-fit: cover;
+}
+
+.season-team table {
+  margin-top: 24px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.season-team caption {
+  padding-bottom: 10px;
+  text-align: left;
+  font: 700 21px 'Space Grotesk', sans-serif;
+}
+
+.season-team th,
+.season-team td {
+  padding: 10px 0;
+  border-bottom: 1px solid currentColor;
+  vertical-align: top;
+}
+
+.season-team th:first-child {
+  white-space: nowrap;
+  padding-right: 14px;
+}
+
+.season-team td span {
+  display: block;
+  margin-top: 3px;
+}
+
+.christmas .season-team th,
+.christmas .season-team td {
+  border-color: #456963;
+}
+
+.season-team .qualification {
+  font-weight: 700;
+}
+
+.christmas .season-team .qualification {
+  color: #d9bc85;
+}
+
+.season-team details {
+  margin-top: 20px;
+}
+
+.season-team summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.season-team details img {
+  margin-top: 12px;
+}
+
+@media (max-width: 750px) {
+  .season-teams {
+    grid-template-columns: 1fr;
+  }
+}
