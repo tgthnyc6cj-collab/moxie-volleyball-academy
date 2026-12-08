@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get("MOXIE_ORDER_DB", "/moxie-orders/orders.sqlite3"))
 ORIGIN = "https://moxievba.com"
 RECIPIENT = "https://formsubmit.co/ajax/CoachJojo@moxievba.com"
+JOJO = "CoachJojo@moxievba.com"
+RESEND_KEY = os.environ.get("RESEND_API_KEY")
+RESEND_FROM = os.environ.get("RESEND_FROM_EMAIL")
 PRODUCTS = (("Signature Black Tee", 25), ("Sage Green Tee", 32))
 SIZES = {"XS", "S", "M", "L", "XL", "XXL"}
 TEAMS = {"15 RISE", "17 LEGACY", "Moxie Supporter"}
@@ -35,6 +38,20 @@ def initialize():
             state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
             next_attempt INTEGER NOT NULL DEFAULT 0)""")
         db.execute("UPDATE orders SET state = 'uncertain' WHERE state = 'sending'")
+        db.execute("""CREATE TABLE IF NOT EXISTS order_emails (
+            order_id TEXT NOT NULL, audience TEXT NOT NULL, queued INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER NOT NULL DEFAULT 0,
+            state TEXT NOT NULL DEFAULT 'pending', provider_id TEXT,
+            PRIMARY KEY (order_id, audience))""")
+        recovery = os.environ.get("MOXIE_RESEND_ORDER")
+        if RESEND_KEY and RESEND_FROM and recovery:
+            rows = db.execute("SELECT id FROM orders WHERE upper(substr(id, 1, 8)) = ?",
+                              (recovery.upper(),)).fetchall()
+            if len(rows) == 1:
+                db.execute("""INSERT OR IGNORE INTO order_emails (order_id, audience, queued)
+                              VALUES (?, 'recovery', ?)""", (rows[0][0], int(time.time())))
+            else:
+                print("Recovery order could not be uniquely identified", flush=True)
 
 
 def order_payload(data):
@@ -114,10 +131,66 @@ def process_notification():
     return True
 
 
+def send_order_email(reference, audience, payload):
+    confirmation = payload["confirmation_number"]
+    customer = audience == "customer"
+    summary = f"{payload['order']}\nTotal: {payload['total']}"
+    if customer:
+        subject = f"Moxie order confirmation #{confirmation}"
+        body = (f"Hi {payload['name']},\n\nWe received your Moxie Team Shop order request.\n\n"
+                f"{summary}\n\nCoach JoJo will follow up about your order. No payment was taken online.")
+    else:
+        prefix = "Recovered order" if audience == "recovery" else "New order request"
+        subject = f"Moxie Team Shop: {prefix} #{confirmation}"
+        body = (f"Order #{confirmation}\nName: {payload['name']}\nEmail: {payload['email']}\n"
+                f"Team: {payload['team']}\n\n{summary}\n\nAdditional requests: {payload['notes']}")
+    message = {"from": RESEND_FROM, "to": [payload["email"] if customer else JOJO],
+               "reply_to": JOJO if customer else payload["email"], "subject": subject, "text": body}
+    request = Request("https://api.resend.com/emails", data=json.dumps(message).encode(),
+                      method="POST", headers={
+                          "Authorization": f"Bearer {RESEND_KEY}",
+                          "Content-Type": "application/json",
+                          "Idempotency-Key": f"moxie-order/{reference}/{audience}",
+                      })
+    try:
+        with urlopen(request, timeout=20) as response:
+            result = json.load(response)
+        return ("accepted", result["id"]) if result.get("id") else ("retry", None)
+    except HTTPError as error:
+        return ("retry" if error.code in (408, 429) or error.code >= 500 else "failed", None)
+    except (OSError, ValueError, AttributeError):
+        return "retry", None
+
+
+def process_order_email():
+    if not RESEND_KEY or not RESEND_FROM:
+        return False
+    now = int(time.time())
+    with closing(connect()) as db, db:
+        row = db.execute("""SELECT e.order_id, e.audience, e.queued, e.attempts, o.payload
+            FROM order_emails e JOIN orders o ON o.id = e.order_id
+            WHERE e.state = 'pending' AND e.next_attempt <= ? ORDER BY e.queued LIMIT 1""",
+            (now,)).fetchone()
+        if row is None:
+            return False
+        reference, audience, queued, attempts, encoded = row
+        if now - queued >= 23 * 60 * 60 and attempts:
+            state, provider_id = "failed", None
+        else:
+            state, provider_id = send_order_email(reference, audience, json.loads(encoded))
+        delay = 60 * 2 ** min(attempts, 5)
+        db.execute("""UPDATE order_emails SET state = ?, provider_id = ?, attempts = attempts + 1,
+            next_attempt = ? WHERE order_id = ? AND audience = ?""",
+            ("pending" if state == "retry" else state, provider_id, now + delay, reference, audience))
+    if state != "retry":
+        print(f"Order {reference[:8].upper()}: {audience} email {state}", flush=True)
+    return True
+
+
 def notification_worker():
     while True:
         try:
-            if process_notification():
+            if process_order_email() or (not (RESEND_KEY and RESEND_FROM) and process_notification()):
                 continue
         except sqlite3.Error:
             print("Order notification worker encountered a storage error", flush=True)
@@ -168,8 +241,13 @@ class Handler(SimpleHTTPRequestHandler):
         encoded = json.dumps(payload)
         try:
             with closing(connect()) as db, db:
-                db.execute("INSERT OR IGNORE INTO orders (id, payload, created) VALUES (?, ?, ?)",
-                           (reference, encoded, int(time.time())))
+                now = int(time.time())
+                use_resend = bool(RESEND_KEY and RESEND_FROM)
+                inserted = db.execute("INSERT OR IGNORE INTO orders (id, payload, created, state) VALUES (?, ?, ?, ?)",
+                                      (reference, encoded, now, "resend" if use_resend else "pending")).rowcount
+                if inserted and use_resend:
+                    db.executemany("INSERT INTO order_emails (order_id, audience, queued) VALUES (?, ?, ?)",
+                                   [(reference, audience, now) for audience in ("coach", "customer")])
                 saved, = db.execute("SELECT payload FROM orders WHERE id = ?", (reference,)).fetchone()
                 if saved != encoded:
                     return self.reply(409, {"error": "This request was already used for another order."})
