@@ -68,57 +68,63 @@
     });
   }
 
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (sending || !bag.size) return;
+  const orderFields = {};
+  for (const [name, value] of Object.entries({
+    order: '',
+    total: '',
+    _subject: 'Moxie Team Shop order request',
+    _template: 'table',
+    _next: 'https://moxievba.com/?shopOrder=submitted#team-shop',
+  })) {
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = name;
+    field.value = value;
+    form.append(field);
+    orderFields[name] = field;
+  }
 
-    const fields = new FormData(form);
-    const name = fields.get('name').trim();
-    if (!name) {
-      status.textContent = 'Please enter your name.';
-      form.elements.namedItem('name').focus();
+  form.addEventListener('submit', event => {
+    if (sending || !bag.size) {
+      event.preventDefault();
       return;
     }
 
-    const order = [...bag.values()].map(line =>
+    const name = form.elements.namedItem('name');
+    if (!name.value.trim()) {
+      event.preventDefault();
+      status.textContent = 'Please enter your name.';
+      name.focus();
+      return;
+    }
+
+    orderFields.order.value = [...bag.values()].map(line =>
       `${line.name}, adult ${line.size} × ${line.quantity} = ${currency.format(line.price * line.quantity)}`
     ).join('\n');
+    orderFields.total.value = total.value;
+
     sending = true;
     form.setAttribute('aria-busy', 'true');
-    status.textContent = 'Sending your order request…';
+    status.textContent = 'Sending your order request through FormSubmit…';
     render();
-
-    try {
-      const response = await fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'omit',
-        redirect: 'error',
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-          ...Object.fromEntries(fields),
-          name,
-          order,
-          total: total.value,
-          _subject: 'Moxie Team Shop order request',
-          _template: 'table',
-          _url: 'https://moxievba.com/#team-shop',
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok || ![true, 'true'].includes(result?.success)) throw new Error('Order unconfirmed');
-
-      bag.clear();
-      form.reset();
-      status.textContent = 'Your order request was submitted. Coach JoJo will follow up by email.';
-    } catch {
-      status.textContent = 'We couldn’t confirm your order request. Your bag is still here. Please try again or email CoachJojo@moxievba.com.';
-    } finally {
-      sending = false;
-      form.removeAttribute('aria-busy');
-      render();
-    }
   });
+
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted || !sending) return;
+    sending = false;
+    form.removeAttribute('aria-busy');
+    status.textContent = 'If you already submitted the order, check with Coach JoJo before sending it again.';
+    render();
+  });
+
+  const page = new URL(window.location.href);
+  if (page.searchParams.get('shopOrder') === 'submitted') {
+    status.textContent = 'Order request received. Coach JoJo will follow up by email.';
+    status.tabIndex = -1;
+    status.focus();
+    page.searchParams.delete('shopOrder');
+    window.history.replaceState(window.history.state, '', page);
+  }
 
   render();
 })();
