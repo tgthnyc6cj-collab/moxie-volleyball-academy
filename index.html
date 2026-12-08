@@ -144,9 +144,9 @@
   if (phoenixDate >= '2026-11-23' && phoenixDate < '2027-01-02') {
     document.documentElement.classList.add('christmas');
   }
-</script><link rel="stylesheet" href="moxie-updates.css"></head><body>
+</script><link rel="stylesheet" href="moxie-updates.css"><link rel="stylesheet" href="team-shop.css"></head><body>
 <div class="seasonal holiday-snow" aria-hidden="true"></div>
-<header><a class="logo" href="#top"><img src="moxie-logo.png" alt="Moxie M with cactus logo"><span class="seasonal holiday-hat" aria-hidden="true"></span><div><b>MOXIE</b><small>VOLLEYBALL ACADEMY</small></div></a><nav><a href="#story">Our Story</a><a href="#training">Training</a><a href="#teams">Teams</a><a href="#coach">Coaches Corner</a><a href="#tryouts">Tryouts</a><a href="#instagram">Instagram</a></nav><a class="pill" href="#contact">Join the Academy</a><button class="menu">☰</button></header>
+<header><a class="logo" href="#top"><img src="moxie-logo.png" alt="Moxie M with cactus logo"><span class="seasonal holiday-hat" aria-hidden="true"></span><div><b>MOXIE</b><small>VOLLEYBALL ACADEMY</small></div></a><nav><a href="#story">Our Story</a><a href="#training">Training</a><a href="#teams">Teams</a><a href="#coach">Coaches Corner</a><a href="#tryouts">Tryouts</a><a href="#instagram">Instagram</a><a href="#team-shop">Team Shop</a></nav><a class="pill" href="#contact">Join the Academy</a><button class="menu">☰</button></header>
 <main id="top"><section class="seasonal holiday-greeting" aria-labelledby="holiday-heading">
   <p class="holiday-stars" aria-hidden="true">✦ ❄ ✦ ❄ ✦</p>
   <h2 id="holiday-heading">Merry Christmas</h2>
@@ -236,6 +236,20 @@
 <small class="interest-direct">Prefer email? <a href="mailto:CoachJojo@moxievba.com?subject=Moxie%20program%20updates">Contact Coach JoJo directly</a>.</small>
 <small class="note" id="interest-status" role="status" aria-live="polite" aria-atomic="true"></small>
 <noscript><small>You’ll continue to FormSubmit to finish sending your interest.</small></noscript>
-</form></section></main>
-<footer><div><b>MOXIE</b><small>VOLLEYBALL ACADEMY</small></div><p>Gilbert, Arizona<br>Established 2026</p><p>Confidence · Character<br>Community · Competition</p><p><a class="footer-social" href="https://www.instagram.com/moxievba/" target="_blank" rel="noopener noreferrer">Instagram · @moxievba ↗</a><br>© 2026 MOXIE</p></footer><script src="script.js"></script><script src="interest-form.js?v=20261105-form"></script></body></html>
+</form></section>
+<section class="moxshop" id="team-shop" aria-labelledby="shop-heading"><div class="shopwrap"><small>OFFICIAL MOXIE MERCHANDISE</small><h2 id="shop-heading">REP YOUR MOXIE.</h2><p>Wear your pride. Support your team.</p><div class="shopgrid"><article class="shopcard"><img src="assets/moxie-tee-black.jpg" alt="Black Moxie shirt, front view" loading="lazy"><h3>Signature Black Tee</h3><strong>$25.00</strong><label>Adult size <select id="sz0"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></label><label>Quantity <input id="qty0" max="99" min="1" type="number" value="1"/></label><button data-add="0" disabled type="button">Add to bag</button></article><article class="shopcard"><img src="assets/moxie-tee-sage.jpg" alt="Sage green Moxie shirt, front and back views" loading="lazy"><h3>Sage Green Tee</h3><strong>$32.00</strong><label>Adult size <select id="sz1"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></label><label>Quantity <input id="qty1" max="99" min="1" type="number" value="1"/></label><button data-add="1" disabled type="button">Add to bag</button></article></div><div class="shoporder"><h3>Your order</h3><div id="shopitems">Your bag is empty.</div><p><b>Total: <output id="shoptotal" aria-live="polite">$0.00</output></b></p><form id="shop-form" action="https://formsubmit.co/CoachJojo@moxievba.com" method="post" aria-describedby="shop-info">
+  <label>Parent / athlete name <input name="name" autocomplete="name" required maxlength="120"></label>
+  <label>Email address <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+  <label>Team <select name="team"><option>15 RISE</option><option>17 LEGACY</option><option>Moxie Supporter</option></select></label>
+  <label>Additional requests <textarea name="notes" maxlength="1000"></textarea></label>
+  <input type="text" name="_honey" hidden tabindex="-1" autocomplete="off">
+  <button type="submit" disabled>Send order request</button>
+</form>
+<small id="shop-info">No online payment. Coach JoJo will follow up by email. Use a parent or guardian’s contact details for athletes under 18. <a href="https://formsubmit.co/privacy.pdf">FormSubmit privacy policy</a>.</small>
+<p id="shop-status" role="status"></p>
+<noscript><p>Enable JavaScript to use the bag, or <a href="mailto:CoachJojo@moxievba.com">email Coach JoJo</a> to order.</p></noscript>
+</div></div></section>
+</main>
+<a class="shopfloat" href="#team-shop">🛍 Team Shop <span id="shopcount">0</span></a>
+<footer><div><b>MOXIE</b><small>VOLLEYBALL ACADEMY</small></div><p>Gilbert, Arizona<br>Established 2026</p><p>Confidence · Character<br>Community · Competition</p><p><a class="footer-social" href="https://www.instagram.com/moxievba/" target="_blank" rel="noopener noreferrer">Instagram · @moxievba ↗</a><br>© 2026 MOXIE</p></footer><script src="script.js"></script><script src="interest-form.js?v=20261105-form"></script><script src="team-shop.js" defer></script></body></html>
 
