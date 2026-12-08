@@ -68,63 +68,76 @@
     });
   }
 
-  const orderFields = {};
-  for (const [name, value] of Object.entries({
-    order: '',
-    total: '',
-    _subject: 'Moxie Team Shop order request',
-    _template: 'table',
-    _next: 'https://moxievba.com/?shopOrder=submitted#team-shop',
-  })) {
-    const field = document.createElement('input');
-    field.type = 'hidden';
-    field.name = name;
-    field.value = value;
-    form.append(field);
-    orderFields[name] = field;
-  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending || !bag.size) return;
 
-  form.addEventListener('submit', event => {
-    if (sending || !bag.size) {
-      event.preventDefault();
-      return;
-    }
-
-    const name = form.elements.namedItem('name');
-    if (!name.value.trim()) {
-      event.preventDefault();
+    const fields = new FormData(form);
+    const name = fields.get('name').trim();
+    if (!name) {
       status.textContent = 'Please enter your name.';
-      name.focus();
+      form.elements.namedItem('name').focus();
       return;
     }
 
-    orderFields.order.value = [...bag.values()].map(line =>
+    const order = [...bag.values()].map(line =>
       `${line.name}, adult ${line.size} × ${line.quantity} = ${currency.format(line.price * line.quantity)}`
     ).join('\n');
-    orderFields.total.value = total.value;
-
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
     sending = true;
     form.setAttribute('aria-busy', 'true');
-    status.textContent = 'Sending your order request through FormSubmit…';
+    status.textContent = 'Sending your order request…';
     render();
-  });
 
-  window.addEventListener('pageshow', event => {
-    if (!event.persisted || !sending) return;
-    sending = false;
-    form.removeAttribute('aria-busy');
-    status.textContent = 'If you already submitted the order, check with Coach JoJo before sending it again.';
-    render();
-  });
+    try {
+      const response = await fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal,
+        body: JSON.stringify({
+          ...Object.fromEntries(fields),
+          name,
+          order,
+          total: total.value,
+          _subject: 'Moxie Team Shop order request',
+          _template: 'table',
+          _url: 'https://moxievba.com/#team-shop',
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || ![true, 'true'].includes(result?.success)) throw new Error('Order unconfirmed');
 
-  const page = new URL(window.location.href);
-  if (page.searchParams.get('shopOrder') === 'submitted') {
-    status.textContent = 'Order request received. Coach JoJo will follow up by email.';
-    status.tabIndex = -1;
-    status.focus();
-    page.searchParams.delete('shopOrder');
-    window.history.replaceState(window.history.state, '', page);
-  }
+      bag.clear();
+      form.reset();
+      status.textContent = 'Your order request was submitted. Coach JoJo will follow up by email.';
+    } catch {
+      const email = document.createElement('a');
+      const subject = 'Moxie Team Shop — check order request';
+      const body = [
+        'The shop could not confirm this request. Please check whether it already arrived before processing.',
+        '',
+        `Name: ${name}`,
+        `Email: ${fields.get('email')}`,
+        `Team: ${fields.get('team')}`,
+        '',
+        order,
+        `Total: ${total.value}`,
+        `Additional requests: ${fields.get('notes')}`,
+      ].join('\n');
+      email.href = `mailto:CoachJojo@moxievba.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      email.textContent = 'Email Coach JoJo to check your order';
+      status.textContent = 'We couldn’t verify whether your order reached Coach JoJo. Your bag is still here. ';
+      status.append(email);
+    } finally {
+      clearTimeout(timeout);
+      sending = false;
+      form.removeAttribute('aria-busy');
+      render();
+    }
+  });
 
   render();
 })();
