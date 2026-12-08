@@ -13,6 +13,7 @@
   ];
   const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const bag = new Map();
+  const pendingOrders = new Map();
   let sending = false;
 
   function render() {
@@ -72,67 +73,61 @@
     event.preventDefault();
     if (sending || !bag.size) return;
 
-    const fields = new FormData(form);
-    const name = fields.get('name').trim();
+    const fields = Object.fromEntries(new FormData(form));
+    if (fields._honey) return;
+    const name = fields.name.trim();
     if (!name) {
       status.textContent = 'Please enter your name.';
       form.elements.namedItem('name').focus();
       return;
     }
 
-    const order = [...bag.values()].map(line =>
-      `${line.name}, adult ${line.size} × ${line.quantity} = ${currency.format(line.price * line.quantity)}`
-    ).join('\n');
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const payload = {
+      name,
+      email: fields.email.trim(),
+      team: fields.team,
+      notes: fields.notes.trim(),
+      items: [...bag.values()].map(line => ({
+        product: line.productIndex, size: line.size, quantity: line.quantity,
+      })).sort((a, b) => a.product - b.product || a.size.localeCompare(b.size)),
+    };
     sending = true;
     form.setAttribute('aria-busy', 'true');
-    status.textContent = 'Sending your order request…';
+    status.textContent = 'Saving your order request…';
     render();
 
+    let storageKey;
     try {
-      const response = await fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
+      storageKey = 'moxie-order-' + Array.from(new Uint8Array(digest), byte =>
+        byte.toString(16).padStart(2, '0')).join('');
+      if (!pendingOrders.has(storageKey)) {
+        let id = crypto.randomUUID();
+        try {
+          id = sessionStorage.getItem(storageKey) || id;
+          sessionStorage.setItem(storageKey, id);
+        } catch {
+          // The in-memory reference still prevents duplicate submissions on this page.
+        }
+        pendingOrders.set(storageKey, id);
+      }
+
+      const response = await fetch('/api/shop/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'omit',
-        redirect: 'error',
-        signal: controller.signal,
-        body: JSON.stringify({
-          ...Object.fromEntries(fields),
-          name,
-          order,
-          total: total.value,
-          _subject: 'Moxie Team Shop order request',
-          _template: 'table',
-          _url: 'https://moxievba.com/#team-shop',
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, id: pendingOrders.get(storageKey) }),
       });
       const result = await response.json();
-      if (!response.ok || ![true, 'true'].includes(result?.success)) throw new Error('Order unconfirmed');
+      if (!response.ok || typeof result.confirmation !== 'string') throw new Error('Order unconfirmed');
 
+      pendingOrders.delete(storageKey);
+      try { sessionStorage.removeItem(storageKey); } catch { /* storage may be unavailable */ }
       bag.clear();
       form.reset();
-      status.textContent = 'Your order request was submitted. Coach JoJo will follow up by email.';
+      status.textContent = `Order request received. Confirmation #${result.confirmation}. Coach JoJo will follow up by email.`;
     } catch {
-      const email = document.createElement('a');
-      const subject = 'Moxie Team Shop — check order request';
-      const body = [
-        'The shop could not confirm this request. Please check whether it already arrived before processing.',
-        '',
-        `Name: ${name}`,
-        `Email: ${fields.get('email')}`,
-        `Team: ${fields.get('team')}`,
-        '',
-        order,
-        `Total: ${total.value}`,
-        `Additional requests: ${fields.get('notes')}`,
-      ].join('\n');
-      email.href = `mailto:CoachJojo@moxievba.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      email.textContent = 'Email Coach JoJo to check your order';
-      status.textContent = 'We couldn’t verify whether your order reached Coach JoJo. Your bag is still here. ';
-      status.append(email);
+      status.textContent = 'The shop couldn’t verify that your order was saved. Try again with the same details, or contact CoachJojo@moxievba.com.';
     } finally {
-      clearTimeout(timeout);
       sending = false;
       form.removeAttribute('aria-busy');
       render();
