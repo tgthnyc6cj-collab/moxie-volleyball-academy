@@ -52,7 +52,7 @@ def initialize():
                               VALUES (?, 'recovery', ?)""", (rows[0][0], int(time.time())))
                 db.execute("""UPDATE order_emails SET state = 'pending', next_attempt = 0
                     WHERE order_id = ? AND audience = 'recovery' AND state = 'failed'
-                    AND attempts = 1""", (rows[0][0],))
+                    AND attempts IN (1, 2)""", (rows[0][0],))
             else:
                 print("Recovery order could not be uniquely identified", flush=True)
 
