@@ -17,7 +17,7 @@ DATABASE = Path(os.environ.get("MOXIE_ORDER_DB", "/moxie-orders/orders.sqlite3")
 ORIGIN = "https://moxievba.com"
 RECIPIENT = "https://formsubmit.co/ajax/CoachJojo@moxievba.com"
 JOJO = "CoachJojo@moxievba.com"
-RESEND_KEY = os.environ.get("RESEND_API_KEY")
+RESEND_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 RESEND_FROM = os.environ.get("RESEND_FROM_EMAIL")
 PRODUCTS = (("Signature Black Tee", 25), ("Sage Green Tee", 32))
 SIZES = {"XS", "S", "M", "L", "XL", "XXL"}
@@ -50,6 +50,9 @@ def initialize():
             if len(rows) == 1:
                 db.execute("""INSERT OR IGNORE INTO order_emails (order_id, audience, queued)
                               VALUES (?, 'recovery', ?)""", (rows[0][0], int(time.time())))
+                db.execute("""UPDATE order_emails SET state = 'pending', next_attempt = 0
+                    WHERE order_id = ? AND audience = 'recovery' AND state = 'failed'
+                    AND attempts = 1""", (rows[0][0],))
             else:
                 print("Recovery order could not be uniquely identified", flush=True)
 
@@ -150,6 +153,7 @@ def send_order_email(reference, audience, payload):
                       method="POST", headers={
                           "Authorization": f"Bearer {RESEND_KEY}",
                           "Content-Type": "application/json",
+                          "User-Agent": "MoxieTeamShop/1.0",
                           "Idempotency-Key": f"moxie-order/{reference}/{audience}",
                       })
     try:
@@ -157,6 +161,7 @@ def send_order_email(reference, audience, payload):
             result = json.load(response)
         return ("accepted", result["id"]) if result.get("id") else ("retry", None)
     except HTTPError as error:
+        print(f"Order {confirmation}: Resend rejected {audience} request (HTTP {error.code})", flush=True)
         return ("retry" if error.code in (408, 429) or error.code >= 500 else "failed", None)
     except (OSError, ValueError, AttributeError):
         return "retry", None
